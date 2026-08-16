@@ -1,3 +1,7 @@
+if(IDF_CUSTOM_TOOLCHAIN)
+    return()
+endif()
+
 if(CONFIG_IDF_TOOLCHAIN_GCC)
     # Common flags
     idf_toolchain_add_flags(LINK_OPTIONS "-nostartfiles")
@@ -14,11 +18,12 @@ if(CONFIG_IDF_TOOLCHAIN_GCC)
            CONFIG_IDF_TARGET_ESP32H2 OR
            CONFIG_IDF_TARGET_ESP32H21)
         set(_march "rv32imac")
-    elseif(CONFIG_IDF_TARGET_ESP32H4 OR
-           (CONFIG_IDF_TARGET_ESP32P4 AND NOT CONFIG_ESP32P4_SELECTS_REV_LESS_V3))
-        set(_march "rv32imafcb")
-    elseif(CONFIG_IDF_TARGET_ESP32P4 OR CONFIG_IDF_TARGET_ESP32S31)
+    elseif(CONFIG_IDF_TARGET_ESP32P4 AND CONFIG_ESP32P4_SELECTS_REV_LESS_V3)
         set(_march "rv32imafc")
+    elseif(CONFIG_IDF_TARGET_ESP32H4 OR
+           CONFIG_IDF_TARGET_ESP32P4 OR
+           CONFIG_IDF_TARGET_ESP32S31)
+        set(_march "rv32imafcb")
     elseif(NOT(CONFIG_IDF_TARGET_ESP32S2 OR CONFIG_IDF_TARGET_ESP32S3))
         message(FATAL_ERROR "Unknown Espressif target: ${CONFIG_IDF_TARGET}")
     endif()
@@ -50,9 +55,11 @@ if(CONFIG_IDF_TOOLCHAIN_GCC)
                 if(CONFIG_SOC_CPU_ZCMP_PUSH_REVERSED)
                     idf_toolchain_add_flags(COMPILE_OPTIONS "-mno-cm-push-reverse")
                 endif()
-                if(CONFIG_SOC_CPU_ZCMP_POPRET_ISSUE)
+                # TODO GCC-493: uncomment when the issue is resolved
+                # https://gcc.gnu.org/bugzilla/show_bug.cgi?id=126454
+                # if(CONFIG_SOC_CPU_ZCMP_POPRET_ISSUE)
                     idf_toolchain_add_flags(COMPILE_OPTIONS "-mno-cm-popret")
-                endif()
+                # endif()
             endif()
         endif()
 

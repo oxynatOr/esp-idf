@@ -135,6 +135,10 @@ config SOC_SYSTIMER_SUPPORTED
     bool
     default y
 
+config SOC_SUPPORT_COEXISTENCE
+    bool
+    default y
+
 config SOC_AES_SUPPORTED
     bool
     default y
@@ -1167,6 +1171,10 @@ config SOC_PM_SUPPORT_PMU_CLK_ICG
     bool
     default y
 
+config SOC_PM_SUPPORT_PMU_RETENTION_CLK_ICG
+    bool
+    default y
+
 config SOC_PM_SUPPORT_MODEM_CLOCK_DOMAIN_ICG
     bool
     default y
@@ -1212,6 +1220,10 @@ config SOC_PM_MODEM_LOCK_CLK_WORKAROUND
     default y
 
 config SOC_PM_FLASH_KEEP_POWER_IN_LSLP
+    bool
+    default y
+
+config SOC_PM_SUPPORT_BUS_CLK_AUTO_GATE
     bool
     default y
 
@@ -1362,6 +1374,10 @@ config SOC_USB_OTG_PERIPH_NUM
 config SOC_USB_FSLS_PHY_NUM
     int
     default 1
+
+config SOC_DEBUG_HAVE_OCD_STUB_BINS
+    bool
+    default y
 
 config SOC_ASRC_SUPPORTED
     bool

@@ -82,7 +82,7 @@ void bt_le_nimble_gap_post_event(void *param)
     enum iso_queue_item_type q_type;
     int err;
 
-    qev = calloc(1, sizeof(*qev));
+    qev = bt_le_ext_calloc(1, sizeof(*qev));
     assert(qev);
 
     memset(&desc, 0, sizeof(desc));
@@ -116,7 +116,7 @@ void bt_le_nimble_gap_post_event(void *param)
         qev->ext_scan_recv.data_len = ev->ext_disc.length_data;
 
         if (qev->ext_scan_recv.data_len) {
-            qev->ext_scan_recv.data = calloc(1, qev->ext_scan_recv.data_len);
+            qev->ext_scan_recv.data = bt_le_ext_calloc(1, qev->ext_scan_recv.data_len);
             assert(qev->ext_scan_recv.data);
 
             memcpy(qev->ext_scan_recv.data, ev->ext_disc.data, qev->ext_scan_recv.data_len);
@@ -171,7 +171,7 @@ void bt_le_nimble_gap_post_event(void *param)
         qev->pa_sync_recv.data_len = ev->periodic_report.data_length;
 
         if (qev->pa_sync_recv.data_len) {
-            qev->pa_sync_recv.data = calloc(1, qev->pa_sync_recv.data_len);
+            qev->pa_sync_recv.data = bt_le_ext_calloc(1, qev->pa_sync_recv.data_len);
             assert(qev->pa_sync_recv.data);
 
             memcpy(qev->pa_sync_recv.data, ev->periodic_report.data, qev->pa_sync_recv.data_len);
@@ -214,6 +214,27 @@ void bt_le_nimble_gap_post_event(void *param)
             qev->security_change.bonded = desc.sec_state.bonded;
             qev->security_change.dst.type = desc.peer_id_addr.type;
             memcpy(qev->security_change.dst.val, desc.peer_id_addr.val, BT_ADDR_SIZE);
+
+            /* Capture the bonded LTK for the lib's CSIS SIRK encryption. The
+             * peripheral's own key (OUR_SEC) is the link LTK; fall back to the
+             * peer record. Mirrors nimble_desc_to_sec_level's store read. */
+            {
+                struct ble_store_value_sec sec = {0};
+                struct ble_store_key_sec skey = {0};
+
+                skey.peer_addr = desc.peer_id_addr;
+                if ((ble_store_read_our_sec(&skey, &sec) == 0 && sec.ltk_present) ||
+                        (ble_store_read_peer_sec(&skey, &sec) == 0 && sec.ltk_present)) {
+                    memcpy(qev->security_change.ltk, sec.ltk,
+                           sizeof(qev->security_change.ltk));
+                    qev->security_change.ltk_present = 1;
+                    LOG_INF("[N]LtkFromStore[%u]", ev->enc_change.conn_handle);
+                } else {
+                    /* Encrypted but no stored LTK; CSIS SIRK encryption will
+                     * have no key. */
+                    LOG_WRN("[N]NoLtkForEnc[%u]", ev->enc_change.conn_handle);
+                }
+            }
         }
         break;
 

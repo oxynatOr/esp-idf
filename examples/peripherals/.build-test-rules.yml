@@ -283,6 +283,14 @@ examples/peripherals/i3c/i3c_lsm6dscx:
     - esp_hal_i3c
     - soc
 
+examples/peripherals/isp/dma_input:
+  disable:
+    - if: SOC_ISP_SUPPORTED != 1
+  depends_components:
+    - esp_driver_dma
+    - esp_driver_isp
+    - soc
+
 examples/peripherals/isp/multi_pipelines:
   disable:
     - if: SOC_MIPI_CSI_SUPPORTED != 1
@@ -836,6 +844,21 @@ examples/peripherals/usb/device/cherryusb_serial_device:
 examples/peripherals/usb/device/tusb_cdc_acm_wakeup:
   disable:
     - if: SOC_USB_OTG_SUPPORTED != 1 or SOC_PM_SUPPORT_USB_WAKEUP != 1
+
+examples/peripherals/usb/device/tusb_msc:
+  disable:
+    - if: SOC_USB_OTG_SUPPORTED != 1
+    - if: CONFIG_NAME == "sdmmc" and SOC_SDMMC_HOST_SUPPORTED != 1
+      reason: Only USB-OTG supported targets with SDMMC support
+  disable_test:
+    - if: IDF_TARGET not in ["esp32s2", "esp32p4"]
+      temporary: true
+      reason: lack of runners with usb_device tag
+  depends_components:
+    - fatfs
+    - soc
+  depends_filepatterns:
+    - examples/peripherals/usb/device/tusb_msc/**/*
 
 examples/peripherals/usb/device/tusb_ncm:
   disable:

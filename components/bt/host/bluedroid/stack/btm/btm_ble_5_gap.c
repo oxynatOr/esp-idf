@@ -254,31 +254,6 @@ tBTM_STATUS BTM_BleSetExtendedAdvParams(UINT8 instance, tBTM_BLE_GAP_EXT_ADV_PAR
         goto end;
     }
 
-    if (params->type & BTM_BLE_GAP_SET_EXT_ADV_PROP_CONNECTABLE) {
-        extend_adv_cb.inst[instance].connetable = true;
-    } else {
-        extend_adv_cb.inst[instance].connetable = false;
-    }
-
-    if (params->type & BTM_BLE_GAP_SET_EXT_ADV_PROP_SCANNABLE) {
-        extend_adv_cb.inst[instance].scannable = true;
-    } else {
-        extend_adv_cb.inst[instance].scannable = false;
-    }
-
-    if (params->type & BTM_BLE_GAP_SET_EXT_ADV_PROP_LEGACY) {
-        extend_adv_cb.inst[instance].legacy_pdu = true;
-    } else {
-        extend_adv_cb.inst[instance].legacy_pdu = false;
-    }
-
-    if (params->type & (BTM_BLE_GAP_SET_EXT_ADV_PROP_DIRECTED |
-                        BTM_BLE_GAP_SET_EXT_ADV_PROP_HD_DIRECTED)) {
-        extend_adv_cb.inst[instance].directed = true;
-    } else {
-        extend_adv_cb.inst[instance].directed = false;
-    }
-
 #if (CONTROLLER_RPA_LIST_ENABLE == FALSE)
     // if own_addr_type == BLE_ADDR_PUBLIC_ID or BLE_ADDR_RANDOM_ID,
     if((params->own_addr_type == BLE_ADDR_PUBLIC_ID || params->own_addr_type == BLE_ADDR_RANDOM_ID) && BTM_GetLocalResolvablePrivateAddr(rand_addr)) {
@@ -314,6 +289,31 @@ tBTM_STATUS BTM_BleSetExtendedAdvParams(UINT8 instance, tBTM_BLE_GAP_EXT_ADV_PAR
         goto end;
     }
 #endif // (BT_BLE_FEAT_ADV_CODING_SELECTION == TRUE)
+
+    if (params->type & BTM_BLE_GAP_SET_EXT_ADV_PROP_CONNECTABLE) {
+        extend_adv_cb.inst[instance].connetable = true;
+    } else {
+        extend_adv_cb.inst[instance].connetable = false;
+    }
+
+    if (params->type & BTM_BLE_GAP_SET_EXT_ADV_PROP_SCANNABLE) {
+        extend_adv_cb.inst[instance].scannable = true;
+    } else {
+        extend_adv_cb.inst[instance].scannable = false;
+    }
+
+    if (params->type & BTM_BLE_GAP_SET_EXT_ADV_PROP_LEGACY) {
+        extend_adv_cb.inst[instance].legacy_pdu = true;
+    } else {
+        extend_adv_cb.inst[instance].legacy_pdu = false;
+    }
+
+    if (params->type & (BTM_BLE_GAP_SET_EXT_ADV_PROP_DIRECTED |
+                        BTM_BLE_GAP_SET_EXT_ADV_PROP_HD_DIRECTED)) {
+        extend_adv_cb.inst[instance].directed = true;
+    } else {
+        extend_adv_cb.inst[instance].directed = false;
+    }
 
     extend_adv_cb.inst[instance].configured = true;
     /* Record the post-fallback on-air address type for per-set conn_addr fixup. */
@@ -1114,6 +1114,12 @@ tBTM_STATUS BTM_BleExtendedScan(BOOLEAN enable, UINT16 duration, UINT16 period)
     if ((err = btsnd_hcic_ble_ext_scan_enable(enable, extend_adv_cb.scan_duplicate, duration, period)) != HCI_SUCCESS) {
         BTM_TRACE_ERROR("LE ES En=%d: cmd err=0x%x", enable, err);
         status = BTM_HCI_ERROR | err;
+    } else {
+        if (enable) {
+            btm_cb.ble_ctr_cb.inq_var.state |= BTM_BLE_SCANNING;
+        } else {
+            btm_cb.ble_ctr_cb.inq_var.state &= ~BTM_BLE_SCANNING;
+        }
     }
 
 end:
@@ -1266,6 +1272,7 @@ void btm_ble_update_phy_evt(tBTM_BLE_UPDATE_PHY *params)
 #if (BLE_50_EXTEND_SCAN_EN == TRUE)
 void btm_ble_scan_timeout_evt(void)
 {
+    btm_cb.ble_ctr_cb.inq_var.state &= ~BTM_BLE_SCANNING;
     BTM_ExtBleCallbackTrigger(BTM_BLE_5_GAP_SCAN_TIMEOUT_EVT, NULL);
 }
 #endif // #if (BLE_50_EXTEND_SCAN_EN == TRUE)

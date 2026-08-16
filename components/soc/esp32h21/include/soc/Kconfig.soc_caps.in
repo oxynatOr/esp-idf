@@ -99,6 +99,10 @@ config SOC_SYSTIMER_SUPPORTED
     bool
     default y
 
+config SOC_SUPPORT_COEXISTENCE
+    bool
+    default y
+
 config SOC_MPI_SUPPORTED
     bool
     default y
@@ -1039,6 +1043,10 @@ config SOC_PM_SUPPORT_PMU_CLK_ICG
     bool
     default y
 
+config SOC_PM_SUPPORT_PMU_RETENTION_CLK_ICG
+    bool
+    default y
+
 config SOC_PM_FLASH_KEEP_POWER_IN_LSLP
     bool
     default y
@@ -1132,5 +1140,9 @@ config SOC_BLE_SUBRATE_SUPPORTED
     default y
 
 config SOC_BLE_PERIODIC_ADV_WITH_RESPONSE
+    bool
+    default y
+
+config SOC_DEBUG_HAVE_OCD_STUB_BINS
     bool
     default y

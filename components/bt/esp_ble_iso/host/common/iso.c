@@ -44,7 +44,7 @@ LOG_MODULE_REGISTER(ISO_SHIM, CONFIG_BT_ISO_LOG_LEVEL);
 #define ISO_PKT_COMP_SDU        (0b10)
 #define ISO_PKT_LAST_FRAG       (0b11)
 
-static sys_slist_t iso_cbs = SYS_SLIST_STATIC_INIT(&iso_cbs);
+static BT_ISO_EXT_RAM_BSS_ATTR sys_slist_t iso_cbs;
 
 #if CONFIG_BT_ISO_UNICAST
 static void hci_le_cis_disconnected(struct net_buf *buf);
@@ -91,14 +91,14 @@ int bt_le_iso_cb_register_safe(struct bt_le_iso_cb *cb)
     LOG_DBG("IsoCbReg");
 
     if (cb == NULL) {
-        LOG_ERR("IsoCbNull");
+        LOG_ERR("IsoCbRegNull");
         return -EINVAL;
     }
 
     bt_le_host_lock();
 
     if (sys_slist_find(&iso_cbs, &cb->node, NULL)) {
-        LOG_WRN("IsoCbExist");
+        LOG_WRN("IsoCbRegExist");
         err = -EEXIST;
         goto end;
     }
@@ -117,7 +117,7 @@ void bt_le_iso_cb_unregister_safe(struct bt_le_iso_cb *cb)
     LOG_DBG("IsoCbUnreg");
 
     if (cb == NULL) {
-        LOG_ERR("IsoCbNull");
+        LOG_ERR("IsoCbUnregNull");
         return;
     }
 
@@ -407,15 +407,15 @@ struct iso_tx_sdu_node {
     sys_snode_t node;
 };
 
-static sys_slist_t iso_tx_sdu_list = SYS_SLIST_STATIC_INIT(&iso_tx_sdu_list);
+static BT_ISO_EXT_RAM_BSS_ATTR sys_slist_t iso_tx_sdu_list;
 
 static int iso_tx_sdu_insert(struct bt_iso_chan *chan, const uint8_t *sdu, uint16_t sdu_len)
 {
     struct iso_tx_sdu_node *sdu_node;
 
-    sdu_node = calloc(1, sizeof(*sdu_node));
+    sdu_node = bt_le_int_calloc(1, sizeof(*sdu_node));
     if (sdu_node == NULL) {
-        LOG_ERR("IsoTxInsertNoMem[%u]", sizeof(*sdu_node));
+        LOG_ERR("IsoTxSduInsertNoMem[%u]", sizeof(*sdu_node));
         return -ENOMEM;
     }
 
@@ -445,7 +445,7 @@ static void iso_tx_sdu_clear(uint16_t handle, bool is_big)
         if ((is_big == false && iso->handle == handle) ||
                 (is_big && iso->iso.info.type == BT_ISO_CHAN_TYPE_BROADCASTER &&
                  iso->iso.info.broadcaster.big_handle == handle)) {
-            LOG_DBG("IsoSduRem[%u]", sdu_node->sdu_len);
+            LOG_DBG("IsoTxSduClearRem[%u]", sdu_node->sdu_len);
 
             sys_slist_remove(&iso_tx_sdu_list, prev, &sdu_node->node);
 
@@ -463,22 +463,27 @@ static int validate_iso_send(struct bt_iso_chan *chan, struct net_buf *buf)
 {
     if (chan == NULL || buf == NULL ||
             (buf->data == NULL && buf->len != 0)) {
-        LOG_ERR("InvSendParam[%p][%p]", chan, buf);
+        LOG_ERR("IsoSendInvParam[%p][%p]", chan, buf);
         return -EINVAL;
     }
 
+    if (chan->iso == NULL) {
+        LOG_ERR("IsoSendChanNoIso");
+        return -ENOTCONN;
+    }
+
     if (chan->state != BT_ISO_STATE_CONNECTED) {
-        LOG_ERR("ChanNotConn[%u]", chan->iso->handle);
+        LOG_ERR("IsoSendChanNotConn[%u]", chan->iso->handle);
         return -ENOTCONN;
     }
 
     if (chan->iso->iso.info.can_send == false) {
-        LOG_ERR("ChanNotSend[%u]", chan->iso->handle);
+        LOG_ERR("IsoSendChanNotSend[%u]", chan->iso->handle);
         return -EINVAL;
     }
 
     if (buf->len > chan->qos->tx->sdu) {
-        LOG_ERR("ChanCannotSend[%u][%u][%u]",
+        LOG_ERR("IsoSendChanCannotSend[%u][%u][%u]",
                 chan->iso->handle, buf->len, chan->qos->tx->sdu);
         return -EMSGSIZE;
     }
@@ -508,9 +513,9 @@ static int iso_tx_now(struct bt_iso_chan *chan, const uint8_t *sdu,
      * Check if ISO SDU needs to be fragmented here.
      */
 
-    pkt = malloc(4 + data_total_len);
+    pkt = bt_le_int_malloc(4 + data_total_len);
     if (pkt == NULL) {
-        LOG_ERR("IsoTxNoMem[%u]", 4 + data_total_len);
+        LOG_ERR("IsoTxNowNoMem[%u]", 4 + data_total_len);
         return -ENOMEM;
     }
 
@@ -563,7 +568,7 @@ static int iso_tx_now(struct bt_iso_chan *chan, const uint8_t *sdu,
          * If using controller from other vendors, the pkt buffer may
          * needs to be freed here.
          */
-        LOG_WRN("IsoTxFail[%d]", err);
+        LOG_WRN("IsoTxNowFail[%d]", err);
         return err;
     }
 
@@ -642,7 +647,7 @@ void bt_le_iso_handle_tx_comp(uint8_t *data, size_t data_len)
              * If using controller from other vendors, the pkt buffer may
              * needs to be freed here.
              */
-             LOG_WRN("IsoTxFail[%d]", err);
+             LOG_WRN("IsoTxCompFail[%d]", err);
         }
 
         free(sdu_node);
@@ -684,7 +689,7 @@ static void iso_tx_comp_cb(uint16_t conn_handle, void *info, size_t size)
 
     assert(size == sizeof(struct bt_iso_tx_cb_info));
 
-    evt = calloc(1, sizeof(*evt));
+    evt = bt_le_int_calloc(1, sizeof(*evt));
     if (evt == NULL) {
         LOG_ERR("IsoTxCompNoMem[%u]", sizeof(*evt));
         return;
@@ -738,7 +743,7 @@ int bt_le_iso_rx(const uint8_t *data, uint16_t len, void *arg)
 
     ARG_UNUSED(arg);
 
-    rx_data = calloc(1, len);
+    rx_data = bt_le_int_calloc(1, len);
     if (rx_data == NULL) {
         LOG_ERR("IsoRxNoMem[%u]", len);
         return -ENOMEM;
